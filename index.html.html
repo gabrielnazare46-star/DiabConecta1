@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DiabConecta</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+  
+  <style>
+    body { font-family: system-ui, sans-serif; }
+    #map { height: calc(100vh - 56px); }
+    .chat-scroll { max-height: calc(100vh - 220px); overflow-y: auto; }
+    .message { max-width: 75%; padding: 12px 16px; border-radius: 20px; margin-bottom: 8px; }
+  </style>
+</head>
+<body class="bg-gray-50">
+
+  <!-- LOGIN -->
+  <div id="login" class="min-h-screen bg-gradient-to-br from-blue-600 to-cyan-600 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-xl p-8 w-full max-w-md">
+      <h1 class="text-4xl font-bold text-center mb-8">DiabConecta</h1>
+      
+      <input type="text" id="nome" placeholder="Seu nome completo" 
+             class="w-full p-4 border rounded-2xl mb-4 focus:outline-none">
+      
+      <input type="email" id="email" placeholder="Seu e-mail" 
+             class="w-full p-4 border rounded-2xl mb-6 focus:outline-none">
+      
+      <button onclick="fazerLogin()" 
+              class="w-full bg-blue-600 text-white py-4 rounded-2xl font-semibold text-lg">
+        Entrar no App
+      </button>
+      <p class="text-center text-sm text-gray-500 mt-4">Funciona offline com dados salvos</p>
+    </div>
+  </div>
+
+  <!-- APP -->
+  <div id="app" class="hidden min-h-screen">
+    <!-- Header -->
+    <header class="bg-blue-600 text-white p-4 flex items-center justify-between shadow">
+      <h1 class="text-2xl font-bold">DiabConecta</h1>
+      <div class="flex items-center gap-3">
+        <span id="header-nome" class="font-medium"></span>
+        <img id="header-avatar" src="" class="w-9 h-9 rounded-full border-2 border-white object-cover">
+      </div>
+    </header>
+
+    <!-- PÁGINAS -->
+    <div id="mapa-page">
+      <div id="map" class="w-full"></div>
+    </div>
+
+    <div id="doacoes-page" class="hidden p-4">
+      <h2 class="text-2xl font-bold mb-4">Doações Disponíveis</h2>
+      <button onclick="novaDoacao()" class="bg-green-600 text-white px-6 py-3 rounded-2xl mb-6 flex items-center gap-2">
+        <i class="fas fa-plus"></i> Nova Doação
+      </button>
+      <div id="lista-doacoes" class="space-y-4"></div>
+    </div>
+
+    <div id="chat-page" class="hidden p-4">
+      <h2 class="text-2xl font-bold mb-4">Conversas</h2>
+      <div id="lista-chats" class="space-y-3"></div>
+    </div>
+
+    <!-- Chat Individual -->
+    <div id="chat-room" class="hidden flex flex-col" style="height: calc(100vh - 56px)">
+      <div class="bg-blue-600 text-white p-4 flex items-center gap-3">
+        <button onclick="fecharChat()" class="text-3xl">←</button>
+        <div id="chat-header" class="font-semibold"></div>
+      </div>
+      <div id="mensagens-chat" class="chat-scroll p-4 flex-1 bg-gray-100"></div>
+      
+      <div class="p-4 bg-white border-t flex gap-2">
+        <label class="cursor-pointer text-3xl p-2">📎
+          <input type="file" id="foto-input" accept="image/*" class="hidden" onchange="enviarImagemChat()">
+        </label>
+        <input id="mensagem-input" type="text" placeholder="Digite a mensagem..." 
+               class="flex-1 border rounded-full px-5 py-3 focus:outline-none">
+        <button onclick="enviarMensagem()" class="bg-blue-600 text-white px-8 rounded-full font-medium">Enviar</button>
+      </div>
+    </div>
+
+    <!-- Perfil -->
+    <div id="perfil-page" class="hidden p-4">
+      <h2 class="text-2xl font-bold mb-6">Meu Perfil</h2>
+      <div class="flex flex-col items-center">
+        <label for="avatar-input" class="cursor-pointer">
+          <img id="perfil-avatar" class="w-32 h-32 rounded-full border-4 border-blue-600 object-cover">
+        </label>
+        <input type="file" id="avatar-input" accept="image/*" class="hidden" onchange="trocarAvatar(event)">
+        
+        <input id="perfil-nome-input" type="text" class="text-center text-2xl font-bold mt-6 w-full bg-transparent border-b focus:outline-none">
+        <p class="text-gray-500 mt-1">Diabetes Tipo <span id="tipo-diabetes">1</span></p>
+      </div>
+      <button onclick="salvarPerfil()" class="mt-10 w-full bg-blue-600 text-white py-4 rounded-2xl text-lg">
+        Salvar Perfil
+      </button>
+    </div>
+
+    <!-- Navegação Inferior -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t shadow-2xl">
+      <div class="grid grid-cols-4 text-center py-2">
+        <button onclick="mudarPagina(0)" class="py-2 text-blue-600"><i class="fas fa-map fa-xl"></i></button>
+        <button onclick="mudarPagina(1)" class="py-2 text-gray-600"><i class="fas fa-gift fa-xl"></i></button>
+        <button onclick="mudarPagina(2)" class="py-2 text-gray-600"><i class="fas fa-comments fa-xl"></i></button>
+        <button onclick="mudarPagina(3)" class="py-2 text-gray-600"><i class="fas fa-user fa-xl"></i></button>
+      </div>
+    </nav>
+  </div>
+
+  <script>
+    let usuarioAtual = null;
+    let mapa = null;
+    let chatAtual = null;
+    let mensagensDB = {}; // { chatId: [mensagens] }
+    let doacoesDB = [];
+
+    // Usuários simulados (para chat)
+    const usuarios = [
+      { id: "u1", nome: "Maria Oliveira", avatar: "https://i.pravatar.cc/150?img=1", tipo: "1" },
+      { id: "u2", nome: "Pedro Santos", avatar: "https://i.pravatar.cc/150?img=2", tipo: "2" },
+      { id: "u3", nome: "Ana Costa", avatar: "https://i.pravatar.cc/150?img=3", tipo: "1" }
+    ];
+
+    function fazerLogin() {
+      const nome = document.getElementById("nome").value.trim() || "Usuário DiabConecta";
+      const email = document.getElementById("email").value.trim();
+
+      usuarioAtual = {
+        id: "user_" + Date.now(),
+        nome: nome,
+        email: email || "usuario@diabconecta.com",
+        avatar: "https://i.pravatar.cc/150?img=68",
+        tipoDiabetes: "1"
+      };
+
+      localStorage.setItem("diabConectaUsuario", JSON.stringify(usuarioAtual));
+
+      document.getElementById("login").classList.add("hidden");
+      document.getElementById("app").classList.remove("hidden");
+
+      carregarDados();
+      initMapa();
+      mudarPagina(0);
+    }
+
+    function carregarDados() {
+      const salvo = localStorage.getItem("diabConectaUsuario");
+      if (salvo) {
+        usuarioAtual = JSON.parse(salvo);
+        document.getElementById("header-nome").textContent = usuarioAtual.nome;
+        document.getElementById("header-avatar").src = usuarioAtual.avatar;
+        document.getElementById("perfil-nome-input").value = usuarioAtual.nome;
+        document.getElementById("perfil-avatar").src = usuarioAtual.avatar;
+      }
+    }
+
+    function initMapa() {
+      if (mapa) return;
+      mapa = L.map('map').setView([-23.55, -46.63], 13);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(mapa);
+
+      // Marcadores dos outros usuários
+      usuarios.forEach(u => {
+        L.marker([-23.55 + (Math.random()-0.5)*0.05, -46.63 + (Math.random()-0.5)*0.05])
+          .addTo(mapa)
+          .bindPopup(`<b>${u.nome}</b><br>Diabetes Tipo ${u.tipo}<br><button class="bg-blue-600 text-white px-4 py-1 rounded mt-2 text-sm" onclick="abrirChat('${u.id}', '${u.nome}', '${u.avatar}')">Conversar</button>`);
+      });
+
+      // Sua localização
+      if (navigator.geolocation) {
+        navigator.geolocation.watchPosition(pos => {
+          const { latitude, longitude } = pos.coords;
+          L.marker([latitude, longitude], {color: 'blue'}).addTo(mapa)
+            .bindPopup("<b>Você está aqui</b>").openPopup();
+        });
+      }
+    }
+
+    function mudarPagina(pagina) {
+      document.querySelectorAll("#app > div[id$='-page'], #chat-room").forEach(el => el.classList.add("hidden"));
+      
+      if (pagina === 0) document.getElementById("mapa-page").classList.remove("hidden");
+      if (pagina === 1) { document.getElementById("doacoes-page").classList.remove("hidden"); carregarDoacoes(); }
+      if (pagina === 2) { document.getElementById("chat-page").classList.remove("hidden"); carregarListaChats(); }
+      if (pagina === 3) document.getElementById("perfil-page").classList.remove("hidden");
+    }
+
+    function abrirChat(id, nome, avatar) {
+      chatAtual = { id, nome, avatar };
+      document.getElementById("chat-header").innerHTML = `<img src="${avatar}" class="w-8 h-8 rounded-full inline"> ${nome}`;
+      document.getElementById("chat-room").classList.remove("hidden");
+      document.getElementById("chat-page").classList.add("hidden");
+      carregarMensagensChat();
+    }
+
+    function fecharChat() {
+      document.getElementById("chat-room").classList.add("hidden");
+      document.getElementById("chat-page").classList.remove("hidden");
+    }
+
+    function carregarListaChats() {
+      const div = document.getElementById("lista-chats");
+      div.innerHTML = usuarios.map(u => `
+        <div onclick="abrirChat('${u.id}', '${u.nome}', '${u.avatar}')" class="bg-white p-4 rounded-2xl shadow flex items-center gap-4 cursor-pointer active:bg-gray-100">
+          <img src="${u.avatar}" class="w-14 h-14 rounded-full">
+          <div>
+            <p class="font-semibold">${u.nome}</p>
+            <p class="text-sm text-gray-500">Diabetes Tipo ${u.tipo}</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function carregarMensagensChat() {
+      const div = document.getElementById("mensagens-chat");
+      const msgs = mensagensDB[chatAtual.id] || [];
+      div.innerHTML = msgs.map(m => `
+        <div class="flex ${m.meu ? 'justify-end' : 'justify-start'}">
+          <div class="message ${m.meu ? 'bg-blue-600 text-white' : 'bg-white shadow'}">
+            ${m.tipo === 'texto' ? m.conteudo : `<img src="${m.conteudo}" class="rounded-2xl max-w-[280px]">`}
+          </div>
+        </div>
+      `).join('');
+      div.scrollTop = div.scrollHeight;
+    }
+
+    function enviarMensagem() {
+      const input = document.getElementById("mensagem-input");
+      if (!input.value.trim() || !chatAtual) return;
+
+      if (!mensagensDB[chatAtual.id]) mensagensDB[chatAtual.id] = [];
+      
+      mensagensDB[chatAtual.id].push({
+        tipo: 'texto',
+        conteudo: input.value,
+        meu: true,
+        hora: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})
+      });
+
+      carregarMensagensChat();
+      input.value = "";
+
+      // Resposta automática (simulada)
+      setTimeout(() => {
+        if (!mensagensDB[chatAtual.id]) return;
+        mensagensDB[chatAtual.id].push({
+          tipo: 'texto',
+          conteudo: "Recebi! Obrigado pela mensagem.",
+          meu: false,
+          hora: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})
+        });
+        carregarMensagensChat();
+      }, 1000);
+    }
+
+    function enviarImagemChat() {
+      const file = document.getElementById("foto-input").files[0];
+      if (!file || !chatAtual) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        if (!mensagensDB[chatAtual.id]) mensagensDB[chatAtual.id] = [];
+        mensagensDB[chatAtual.id].push({
+          tipo: 'imagem',
+          conteudo: e.target.result,
+          meu: true
+        });
+        carregarMensagensChat();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function novaDoacao() {
+      const titulo = prompt("Qual material você quer doar?");
+      if (!titulo) return;
+      
+      doacoesDB.push({
+        id: Date.now(),
+        titulo: titulo,
+        usuario: usuarioAtual.nome,
+        data: new Date().toLocaleDateString('pt-BR')
+      });
+      
+      alert("Doação publicada com sucesso!");
+      carregarDoacoes();
+    }
+
+    function carregarDoacoes() {
+      const div = document.getElementById("lista-doacoes");
+      div.innerHTML = doacoesDB.map(d => `
+        <div class="bg-white p-5 rounded-2xl shadow">
+          <h3 class="font-bold text-lg">${d.titulo}</h3>
+          <p class="text-sm text-gray-600">Por: ${d.usuario}</p>
+          <button class="mt-4 bg-green-600 text-white px-6 py-2.5 rounded-xl text-sm" onclick="alert('Pedido de doação enviado!')">Quero esta doação</button>
+        </div>
+      `).join('') || "<p class='text-gray-500'>Nenhuma doação ainda.</p>";
+    }
+
+    function trocarAvatar(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        usuarioAtual.avatar = ev.target.result;
+        document.getElementById("perfil-avatar").src = ev.target.result;
+        document.getElementById("header-avatar").src = ev.target.result;
+        localStorage.setItem("diabConectaUsuario", JSON.stringify(usuarioAtual));
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function salvarPerfil() {
+      usuarioAtual.nome = document.getElementById("perfil-nome-input").value;
+      localStorage.setItem("diabConectaUsuario", JSON.stringify(usuarioAtual));
+      document.getElementById("header-nome").textContent = usuarioAtual.nome;
+      alert("Perfil atualizado!");
+    }
+
+    // Iniciar
+    window.onload = () => {
+      const salvo = localStorage.getItem("diabConectaUsuario");
+      if (salvo) {
+        document.getElementById("login").classList.add("hidden");
+        document.getElementById("app").classList.remove("hidden");
+        carregarDados();
+        initMapa();
+        mudarPagina(0);
+      }
+    };
+  </script>
+</body>
+</html>
